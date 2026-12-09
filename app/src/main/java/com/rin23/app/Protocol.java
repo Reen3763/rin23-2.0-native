@@ -3,7 +3,7 @@ package com.rin23.app;
 import java.util.*;
 import java.util.regex.*;
 
-/** Reads the bundled Rustcoin 1.2.0 interactive protocol; no shell commands. */
+/** Reads the bundled Rustcoin interactive protocol (1.2.0 and 1.3.0-style fixtures); no shell commands. */
 public final class Protocol {
  public static final class Item {
   public final int number; public final String title,creator,type; public final boolean available;
@@ -19,6 +19,7 @@ public final class Protocol {
  private final StringBuilder line=new StringBuilder();
  private final List<Item> items=new ArrayList<>(); private final List<String> variants=new ArrayList<>();
  private int ansi=0,page=0,pages=0,total=0;
+ private boolean pendingCr=false;
  private static final Pattern HEADER=Pattern.compile("Showing results .*? of (\\d+) \\[Filter: .*?\\] \\[Page (\\d+)/(\\d+)\\]");
  private static final Pattern ITEM=Pattern.compile("^\\s*(\\d+)\\.\\s+(.+)\\s+\\[([^\\]]+)\\](.*)$");
  private static final Pattern VARIANT=Pattern.compile("^\\s*\\[(\\d+)\\] (.+)$");
@@ -27,10 +28,13 @@ public final class Protocol {
  public void feed(String chunk){
   for(int i=0;i<chunk.length();i++){
    char c=chunk.charAt(i);
+   // CRLF is a line ending; a bare CR replaces a terminal progress line.
+   // Preserve the CR across read boundaries until the next character arrives.
+   if(pendingCr){pendingCr=false;if(c!='\n')line.setLength(0);}
    if(ansi==1){ansi=c=='['?2:0;continue;}
    if(ansi==2){if(c>='@'&&c<='~')ansi=0;continue;}
    if(c==27){ansi=1;continue;}
-   if(c=='\r'){line.setLength(0);continue;}
+   if(c=='\r'){pendingCr=true;continue;}
    if(c=='\n'){onLine(line.toString());line.setLength(0);continue;}
    if(c<32&&c!='\t')continue;
    line.append(c);
