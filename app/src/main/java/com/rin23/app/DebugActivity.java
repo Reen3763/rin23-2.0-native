@@ -31,7 +31,7 @@ public final class DebugActivity extends ThemeActivity {
   Button clear=action("ล้าง","ล้างบันทึกในหน้า");
   clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("ล้างบันทึกดีบัก?").setMessage("ล้างเฉพาะข้อความในหน้านี้ ไม่ลบข้อมูลแอป").setNegativeButton("ยกเลิก",null).setPositiveButton("ล้าง",(d,w)->{DebugLog.clear();refresh();}).show());
   for(Button button:new Button[]{copy,clear})actions.addView(button,new LinearLayout.LayoutParams(0,dp(48),1));root.addView(actions);
-  TextView note=new TextView(this);note.setText("บันทึกเฉพาะรอบที่เปิดแอป • ไม่แสดงข้อมูลลับ");note.setTextColor(MUTED);note.setTextSize(12);note.setPadding(dp(14),0,dp(14),dp(10));root.addView(note);
+  TextView note=new TextView(this);note.setText("Log การทำงาน สำหรับส่งให้ผู้พัฒนา");note.setTextColor(MUTED);note.setTextSize(12);note.setPadding(dp(14),0,dp(14),dp(10));root.addView(note);
   scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(Color.BLACK);
   terminal=new TextView(this);terminal.setTypeface(Typeface.MONOSPACE);terminal.setTextColor(0xff8ad29b);terminal.setTextSize(13);terminal.setLineSpacing(dp(3),1);terminal.setTextIsSelectable(true);terminal.setPadding(dp(12),dp(14),dp(12),dp(14));scroll.addView(terminal);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);refresh();
  }

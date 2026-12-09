@@ -4,6 +4,7 @@ Base: Database Diagnostics + UI refresh (2.0.1 line)
 Settings > เครื่องมือวิเคราะห์ > ดีบักเทอร์มินัล
 - Read-only, black terminal, green timestamped events, refreshed every 750 ms when visible.
 - Actions: คัดลอก (copy the visible log to the clipboard) and ล้าง (clear, with confirmation).
+- Footer note reads: "Log การทำงาน สำหรับส่งให้ผู้พัฒนา".
 - Nothing is written to storage; there is no export/save-to-file flow and no document picker.
 - Process-local ring buffer of 300 entries; resets when the app process dies. No raw native
   output, queries, file names, URLs, keys or exception messages are recorded.
