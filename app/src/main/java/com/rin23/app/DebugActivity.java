@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
@@ -28,12 +29,12 @@ public final class DebugActivity extends ThemeActivity {
   LinearLayout actions=new LinearLayout(this);actions.setPadding(dp(8),0,dp(8),dp(8));
   Button copy=action("คัดลอก","คัดลอกบันทึกไปยังคลิปบอร์ด");
   copy.setOnClickListener(v->{String text=exportText();((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Rin23 diagnostic log",text));Toast.makeText(this,"คัดลอกแล้ว",Toast.LENGTH_SHORT).show();});
-  Button clear=action("ล้าง","ล้างบันทึกในหน้า");
-  clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("ล้างบันทึกดีบัก?").setMessage("ล้างเฉพาะข้อความในหน้านี้ ไม่ลบข้อมูลแอป").setNegativeButton("ยกเลิก",null).setPositiveButton("ล้าง",(d,w)->{DebugLog.clear();refresh();}).show());
+  Button clear=action("ล้าง Log","ล้าง Log ในหน้า");
+  clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("ล้าง Log?").setMessage("ล้างเฉพาะข้อความในหน้านี้ ไม่ลบข้อมูลแอป").setNegativeButton("ยกเลิก",null).setPositiveButton("ล้าง",(d,w)->{DebugLog.clear();refresh();}).show());
   for(Button button:new Button[]{copy,clear})actions.addView(button,new LinearLayout.LayoutParams(0,dp(48),1));root.addView(actions);
-  TextView note=new TextView(this);note.setText("Log การทำงาน สำหรับส่งให้ผู้พัฒนา");note.setTextColor(MUTED);note.setTextSize(12);note.setPadding(dp(14),0,dp(14),dp(10));root.addView(note);
-  scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(Color.BLACK);
-  terminal=new TextView(this);terminal.setTypeface(Typeface.MONOSPACE);terminal.setTextColor(0xff8ad29b);terminal.setTextSize(13);terminal.setLineSpacing(dp(3),1);terminal.setTextIsSelectable(true);terminal.setPadding(dp(12),dp(14),dp(12),dp(14));scroll.addView(terminal);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);refresh();
+  TextView note=new TextView(this);note.setText("ตรวจข้อมูลก่อนแชร์ • Log การทำงาน สำหรับส่งให้ผู้พัฒนา");note.setTextColor(MUTED);note.setTextSize(12);note.setPadding(dp(14),0,dp(14),dp(10));root.addView(note);
+  scroll=new ScrollView(this);scroll.setFillViewport(true);GradientDrawable panel=new GradientDrawable();panel.setColor(ALT);panel.setCornerRadius(dp(16));scroll.setBackground(panel);
+  terminal=new TextView(this);terminal.setTypeface(Typeface.MONOSPACE);terminal.setTextColor(TEXT);terminal.setTextSize(13);terminal.setLineSpacing(dp(3),1);terminal.setTextIsSelectable(true);terminal.setPadding(dp(12),dp(14),dp(12),dp(14));scroll.addView(terminal);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(root);refresh();
  }
  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
  private Button action(String label,String description){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(TEXT);b.setContentDescription(description);return b;}
