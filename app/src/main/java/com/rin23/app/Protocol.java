@@ -3,7 +3,7 @@ package com.rin23.app;
 import java.util.*;
 import java.util.regex.*;
 
-/** Reads the bundled Rustcoin 1.2.0 interactive protocol; no shell commands. */
+/** Reads the bundled Rustcoin interactive protocol (1.2.0 fixtures; 1.3.0 bundled); no shell commands. */
 public final class Protocol {
  public static final class Item {
   public final int number; public final String title,creator,type; public final boolean available;

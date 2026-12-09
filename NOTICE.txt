@@ -1,4 +1,4 @@
-Rin23 Android uses the user-supplied rustcoin-android-arm64 v1.2.0 executable.
+Rin23 Android uses the user-supplied rustcoin-android-arm64 v1.3.0 executable.
 Upstream source: https://codeberg.org/applemeal234912239012/rustcoin.git
 Rin23 app UI and Android integration are separate additions. Original project attribution is retained in this source distribution. The requested user-facing base-tool label is Rin 1.0.0; the bundled original executable is unchanged.
 The user reports permission from the developer to modify and redistribute.
