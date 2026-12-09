@@ -13,6 +13,7 @@ final class KeySync {
  static final String URL="https://cf-pages-keys.pages.dev/public/skye.bin";
  static final String KEY="Nz9K1WvfZ5bEN2rjpzyURRDIB7zJ1ojb";
  private static final String HEADER="MarketUUID\tManifestUUID\tTypePack\tKey";
+ private static volatile String step="DB_CONNECT";
  static int validate(byte[] bytes)throws Exception{
   return KeyDataPolicy.validate(bytes);
  }
@@ -40,15 +41,15 @@ final class KeySync {
   File cache=new File(folder,"keys.tsv");
   // Native engine still refreshes its keys. Do not make warm launches download twice.
   try {int count=cachedCount(cache);return "ใช้ฐานคีย์ในเครื่อง "+count+" รายการ";}catch(Exception e){diagnostic("cache_read",e);}
-  String step="DB_CONNECT";
+  step="DB_CONNECT";
   try{
-   HttpURLConnection c=(HttpURLConnection)new URL(URL).openConnection();
-   c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(10000);c.setRequestProperty("User-Agent",AppVersion.USER_AGENT);
    byte[] raw;
-   try{int response=c.getResponseCode();if(response!=200){step="DB_HTTP_"+response;throw new IOException("HTTP response");}step="DB_READ";try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-    byte[] b=new byte[32768];int n;long deadline=System.nanoTime()+20000000000L;
-    while((n=in.read(b))!=-1){if(out.size()+n>20000000||System.nanoTime()>deadline)throw new IOException("size or time limit");out.write(b,0,n);}raw=out.toByteArray();
-   }}finally{c.disconnect();}
+   try{raw=download(java.net.Proxy.NO_PROXY);}
+   catch(Exception direct){
+    java.net.Proxy alternate=LocalProxy.proxy();
+    if(alternate==java.net.Proxy.NO_PROXY)throw direct;
+    raw=download(alternate);
+   }
    step="DB_DECODE";byte[] data=decode(raw);step="DB_VALIDATE";int count=validate(data);
    step="DB_WRITE";
    AtomicFile atomic=new AtomicFile(cache);FileOutputStream output=null;
@@ -61,5 +62,18 @@ final class KeySync {
     return "อัปเดตไม่ได้ • ใช้ฐานคีย์สำรอง";
    }catch(Exception fallback){diagnostic("cache_fallback",fallback);throw new DatabaseException(step);}
   }
+ }
+ /** Single fetch attempt; the caller retries through the loopback proxy when the direct route fails. */
+ private static byte[] download(java.net.Proxy via)throws Exception{
+  HttpURLConnection c=(HttpURLConnection)new URL(URL).openConnection(via);
+  c.setInstanceFollowRedirects(false);c.setConnectTimeout(8000);c.setReadTimeout(10000);c.setRequestProperty("User-Agent",AppVersion.USER_AGENT);
+  try{
+   int response=c.getResponseCode();if(response!=200){step="DB_HTTP_"+response;throw new IOException("HTTP response");}step="DB_READ";
+   try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+    byte[] b=new byte[32768];int n;long deadline=System.nanoTime()+20000000000L;
+    while((n=in.read(b))!=-1){if(out.size()+n>20000000||System.nanoTime()>deadline)throw new IOException("size or time limit");out.write(b,0,n);}
+    return out.toByteArray();
+   }
+  }finally{c.disconnect();}
  }
 }

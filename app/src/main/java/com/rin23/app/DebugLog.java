@@ -14,6 +14,8 @@ final class DebugLog {
  private static final SimpleDateFormat clock=new SimpleDateFormat("HH:mm:ss",Locale.ROOT);
  private static long revision;
  static synchronized void event(Event event){append(event.name());}
+ /** Fixed-code diagnostic line (no hosts, payloads or exception messages). */
+ static synchronized void note(String text){append(text);}
  static synchronized void state(String value){
   switch(value){case "STARTING":case "SEARCH":case "RESULTS":case "DOWNLOADING":case "VARIANT":case "SAVING":case "ERROR":append("STATE_CHANGED "+value);break;default:append("STATE_CHANGED OTHER");}
  }

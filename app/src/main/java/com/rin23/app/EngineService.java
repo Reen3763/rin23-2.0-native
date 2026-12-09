@@ -31,6 +31,7 @@ public final class EngineService extends Service {
  public int page=0,pages=0,total=0,revision=0;public boolean homeLoaded=false,latestSorted=true;
  public List<String> variantLabels=new ArrayList<>();
  private volatile Process engine;private volatile boolean stopped=false;private volatile int epoch=0;
+ private volatile LocalProxy proxy;
  private File folder,transferFolder;private final TransferMeter meter=new TransferMeter();private final ScheduledExecutorService telemetry=Executors.newSingleThreadScheduledExecutor();private int transferGeneration=0;public long downloadedBytes=0,downloadTotal=-1;public int downloadPercent=-1;public String transferStage="";private CatalogClient catalog;private volatile int catalogGeneration=0;
  private boolean historyChecked=false;private boolean catalogAvailable=false;private final Set<String> failedItems=new HashSet<>();private final Set<String> outputNames=new HashSet<>();
  private int saving=0;private boolean nativeReady=false,variantDelivered=false;
@@ -76,6 +77,19 @@ public final class EngineService extends Service {
  private void startEngine(){DebugLog.event(DebugLog.Event.START_REQUESTED);nativeReady=false;pendingLookup=false;pendingNumber=null;resolvingDownload=false;final long startupAt=android.os.SystemClock.elapsedRealtime();final int runId=++epoch;main.postDelayed(()->{if(epoch==runId&&state.equals("STARTING")){DebugLog.event(DebugLog.Event.START_TIMEOUT);stopEngine();update("ERROR","เชื่อมต่อนานเกินไป กรุณาตรวจเน็ตแล้วกดเริ่มใหม่");}},150000);update("STARTING","กำลังอัปเดตฐานข้อมูล…");worker.execute(()->{String stage="integrity";try{
   if(!AppIntegrity.valid(this)){DebugLog.event(DebugLog.Event.INTEGRITY_REJECTED);android.util.Log.w("Rin23Engine","stage=integrity result=rejected");postFor(runId,()->update("ERROR","ตรวจสอบแอปไม่ผ่าน กรุณาติดตั้งรุ่นจากผู้พัฒนา"));return;}
   DebugLog.event(DebugLog.Event.INTEGRITY_PASSED);stage="database";DebugLog.event(DebugLog.Event.DATABASE_STARTED);
+  // Everything that talks to the network goes through a loopback proxy: it resolves over
+  // DNS-over-HTTPS and dials IPv4 first, so a Wi-Fi network with a broken IPv6 route or a
+  // filtering resolver no longer blocks downloads while mobile data still works. The native
+  // engine honours HTTPS_PROXY; the in-process HttpURLConnection stack honours the JVM proxy
+  // properties. If the proxy cannot start, both fall back to the platform defaults.
+  stage="proxy";
+  try{
+   proxy=LocalProxy.start(text->DebugLog.note("NET "+text));
+   int proxyPort=proxy.port();
+   System.setProperty("http.proxyHost","127.0.0.1");System.setProperty("http.proxyPort",String.valueOf(proxyPort));
+   System.setProperty("https.proxyHost","127.0.0.1");System.setProperty("https.proxyPort",String.valueOf(proxyPort));
+   DebugLog.note("NET PROXY_STARTED");android.util.Log.i("Rin23Network","proxy port="+proxyPort);
+  }catch(Exception e){proxy=null;DebugLog.note("NET PROXY_UNAVAILABLE");android.util.Log.w("Rin23Network","proxy unavailable");}
   // Catalog can use its existing guest session while the native engine connects.
   if(new File(folder,"api.json").isFile()&&new File(folder,"keys.tsv").isFile())postFor(runId,()->{catalogAvailable=true;loadHome();});
   String ks=KeySync.sync(folder);DebugLog.event(DebugLog.Event.DATABASE_READY);android.util.Log.i("Rin23Timing","keys_ready_ms="+(android.os.SystemClock.elapsedRealtime()-startupAt));postFor(runId,()->{keyStatus=ks;status="กำลังเชื่อมต่อแค็ตตาล็อก…";changed();});if(stopped||epoch!=runId)return;
@@ -83,6 +97,7 @@ public final class EngineService extends Service {
   try(FileOutputStream out=new FileOutputStream(new File(folder,"settings.json"))){out.write("{\"show_ratings\":false,\"show_id\":true}".getBytes(StandardCharsets.UTF_8));}
   stage="launch";DebugLog.event(DebugLog.Event.LAUNCH_STARTED);
   ProcessBuilder pb=new ProcessBuilder(new File(getApplicationInfo().nativeLibraryDir,"librinengine.so").getAbsolutePath()).directory(folder).redirectErrorStream(true);pb.environment().put("KEYS_URL",KeySync.URL);pb.environment().put("KEYS_DECRYPTION_KEY",KeySync.KEY);pb.environment().put("HOME",folder.getAbsolutePath());pb.environment().put("TMPDIR",transferFolder.getAbsolutePath());
+  if(proxy!=null){String endpoint="http://127.0.0.1:"+proxy.port();for(String key:new String[]{"HTTPS_PROXY","https_proxy","HTTP_PROXY","http_proxy","ALL_PROXY","all_proxy"})pb.environment().put(key,endpoint);}
   Process running=pb.start();if(stopped||epoch!=runId){running.destroy();return;}engine=running;stage="stream";DebugLog.event(DebugLog.Event.ENGINE_STARTED);android.util.Log.i("Rin23Engine","stage=launch result=started");
   Protocol protocol=new Protocol(new Protocol.Listener(){
    public void searchReady(){DebugLog.event(DebugLog.Event.ENGINE_READY);android.util.Log.i("Rin23Timing","engine_ready_ms="+(android.os.SystemClock.elapsedRealtime()-startupAt));postFor(runId,()->{nativeReady=true;catalogAvailable=true;catalog.invalidateKeys();
@@ -156,7 +171,7 @@ public final class EngineService extends Service {
  }
  private static String sha256(File file)throws Exception{java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");try(InputStream in=new FileInputStream(file)){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)digest.update(b,0,n);}StringBuilder out=new StringBuilder();for(byte b:digest.digest())out.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return out.toString();}
 
- private void stopEngine(){epoch++;Process p=engine;engine=null;if(p!=null)p.destroy();}
+ private void stopEngine(){epoch++;Process p=engine;engine=null;if(p!=null)p.destroy();LocalProxy current=proxy;proxy=null;if(current!=null){current.stop();System.clearProperty("http.proxyHost");System.clearProperty("http.proxyPort");System.clearProperty("https.proxyHost");System.clearProperty("https.proxyPort");}}
  public void shutdown(){stopped=true;stopEngine();stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}
  @Override public void onDestroy(){DebugLog.event(DebugLog.Event.SERVICE_STOPPED);stopped=true;stopEngine();worker.shutdownNow();disk.shutdownNow();catalogIo.shutdownNow();searchIo.shutdownNow();sizeIo.shutdownNow();telemetry.shutdownNow();super.onDestroy();}
  @Override public void onTimeout(int startId,int fgsType){shutdown();}

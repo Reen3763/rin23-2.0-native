@@ -88,7 +88,18 @@ final class CatalogClient {
   String token;try(InputStream in=new FileInputStream(new File(folder,"api.json"))){token=new JSONObject(read(in,1048576)).optString("20ca2_GUEST_ENTITY_TOKEN");}
   // env_key preserves uppercase suffix in the original engine.
   if(token.isEmpty())throw new IOException("session not ready");
-  HttpURLConnection c=(HttpURLConnection)new URL("https://20ca2.playfabapi.com"+endpoint).openConnection();c.setInstanceFollowRedirects(false);c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(25000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("X-EntityToken",token);c.setRequestProperty("User-Agent","libhttpclient/1.0.0.0");c.setRequestProperty("Accept-Language","en-US");
+  JSONObject result;
+  try{result=post(endpoint,body,token,cache,cacheKey,java.net.Proxy.NO_PROXY);}
+  catch(IOException first){
+   java.net.Proxy alternate=LocalProxy.proxy();
+   if(alternate==java.net.Proxy.NO_PROXY)throw first;
+   result=post(endpoint,body,token,cache,cacheKey,alternate);
+  }
+  return result;
+ }
+ /** Direct route first; the caller retries through the loopback proxy when it fails. */
+ private JSONObject post(String endpoint,JSONObject body,String token,CatalogCache cache,String cacheKey,java.net.Proxy via)throws Exception{
+  HttpURLConnection c=(HttpURLConnection)new URL("https://20ca2.playfabapi.com"+endpoint).openConnection(via);c.setInstanceFollowRedirects(false);c.setRequestMethod("POST");c.setConnectTimeout(15000);c.setReadTimeout(25000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("X-EntityToken",token);c.setRequestProperty("User-Agent","libhttpclient/1.0.0.0");c.setRequestProperty("Accept-Language","en-US");
   active.put(Thread.currentThread(),c);
   try{if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}int code=c.getResponseCode();if(code!=200)throw new ApiException(code);
    JSONObject response;try(InputStream in=c.getInputStream()){response=new JSONObject(read(in,12*1024*1024));}

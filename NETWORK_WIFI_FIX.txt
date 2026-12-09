@@ -1,0 +1,29 @@
+Rin23 2.0.2 — Wi-Fi networking fix (2026-12-09)
+
+Symptom: downloads and catalog requests only worked on mobile data; on some Wi-Fi networks the app
+sat at 0% and never loaded anything. Reported as present since 1.0.0.
+
+Why it can happen: the native engine (librinengine, Rust) and the Java HTTP stack both inherit the
+platform's name resolution and address-family choice. On a Wi-Fi network with a broken IPv6 route,
+a filtering/stub resolver, or a router that blocks the PlayFab/CloudFront hosts by DNS, the engine
+hangs or fails while a mobile-data APN (IPv4, different resolver) works.
+
+What this revision does:
+- Adds LocalProxy: a loopback CONNECT proxy inside the app.
+  * resolves names over DNS-over-HTTPS (dns.google, then cloudflare-dns.com) so a filtering local
+    resolver cannot break the connection; falls back to the system resolver
+  * dials IPv4 addresses first and retries every remaining candidate
+  * tunnels raw bytes: TLS stays end-to-end, nothing is decrypted
+- The engine is launched with HTTPS_PROXY / HTTP_PROXY / ALL_PROXY (and lowercase forms) pointing at
+  the loopback proxy. Verified locally: the 1.3.0 binary honours these variables (a bogus proxy
+  makes it fail with "Connection refused"; a real one completes PlayFab login and key update).
+- Key sync and catalog POSTs try the direct route first and retry through the proxy on failure.
+- JVM proxy properties are set while the proxy runs and cleared when it stops.
+- If the proxy cannot start, both paths keep using the platform defaults, exactly as before.
+
+Diagnostics: the debug terminal logs NET PROXY_STARTED / NET PROXY_UNAVAILABLE / NET PROXY_DIAL_FAIL.
+No host names, payloads, keys or exception messages are recorded.
+
+Not verified: on-device behaviour on the affected Wi-Fi network (no Android runtime available here).
+The proxy itself was exercised on this device: CONNECT/HTTPS 200, plain HTTP 200, and a live
+librinengine run (PlayFab login + "Keys updated +10733 added") through the proxy.
