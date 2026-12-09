@@ -73,14 +73,17 @@ public final class EngineService extends Service {
  public boolean consumeVariantDialog(){if(!state.equals("VARIANT")||variantDelivered)return false;variantDelivered=true;return true;}
  private void send(String s){try{Process p=engine;if(p==null)throw new IOException();OutputStream out=p.getOutputStream();out.write((s+"\n").getBytes(StandardCharsets.UTF_8));out.flush();}catch(Exception e){update("ERROR","ติดต่อโปรแกรมไม่ได้ กดเริ่มใหม่");}}
  private void postFor(int id,Runnable action){main.post(()->{if(!stopped&&epoch==id)action.run();});}
- private void startEngine(){final long startupAt=android.os.SystemClock.elapsedRealtime();final int runId=++epoch;main.postDelayed(()->{if(epoch==runId&&state.equals("STARTING")){stopEngine();update("ERROR","เชื่อมต่อนานเกินไป กรุณาตรวจเน็ตแล้วกดเริ่มใหม่");}},150000);update("STARTING","กำลังอัปเดตฐานข้อมูล…");worker.execute(()->{try{
-  if(!AppIntegrity.valid(this))throw new IOException("ตรวจสอบแอปไม่ผ่าน กรุณาติดตั้งรุ่นจากผู้พัฒนา");
+ private void startEngine(){nativeReady=false;pendingLookup=false;pendingNumber=null;resolvingDownload=false;final long startupAt=android.os.SystemClock.elapsedRealtime();final int runId=++epoch;main.postDelayed(()->{if(epoch==runId&&state.equals("STARTING")){stopEngine();update("ERROR","เชื่อมต่อนานเกินไป กรุณาตรวจเน็ตแล้วกดเริ่มใหม่");}},150000);update("STARTING","กำลังอัปเดตฐานข้อมูล…");worker.execute(()->{String stage="integrity";try{
+  if(!AppIntegrity.valid(this)){android.util.Log.w("Rin23Engine","stage=integrity result=rejected");postFor(runId,()->update("ERROR","ตรวจสอบแอปไม่ผ่าน กรุณาติดตั้งรุ่นจากผู้พัฒนา"));return;}
+  stage="database";
   // Catalog can use its existing guest session while the native engine connects.
   if(new File(folder,"api.json").isFile()&&new File(folder,"keys.tsv").isFile())postFor(runId,()->{catalogAvailable=true;loadHome();});
   String ks=KeySync.sync(folder);android.util.Log.i("Rin23Timing","keys_ready_ms="+(android.os.SystemClock.elapsedRealtime()-startupAt));postFor(runId,()->{keyStatus=ks;status="กำลังเชื่อมต่อแค็ตตาล็อก…";changed();});if(stopped||epoch!=runId)return;
+  stage="settings";
   try(FileOutputStream out=new FileOutputStream(new File(folder,"settings.json"))){out.write("{\"show_ratings\":false,\"show_id\":true}".getBytes(StandardCharsets.UTF_8));}
+  stage="launch";
   ProcessBuilder pb=new ProcessBuilder(new File(getApplicationInfo().nativeLibraryDir,"librinengine.so").getAbsolutePath()).directory(folder).redirectErrorStream(true);pb.environment().put("KEYS_URL",KeySync.URL);pb.environment().put("KEYS_DECRYPTION_KEY",KeySync.KEY);pb.environment().put("HOME",folder.getAbsolutePath());pb.environment().put("TMPDIR",transferFolder.getAbsolutePath());
-  Process running=pb.start();if(stopped||epoch!=runId){running.destroy();return;}engine=running;
+  Process running=pb.start();if(stopped||epoch!=runId){running.destroy();return;}engine=running;stage="stream";android.util.Log.i("Rin23Engine","stage=launch result=started");
   Protocol protocol=new Protocol(new Protocol.Listener(){
    public void searchReady(){android.util.Log.i("Rin23Timing","engine_ready_ms="+(android.os.SystemClock.elapsedRealtime()-startupAt));postFor(runId,()->{nativeReady=true;catalogAvailable=true;catalog.invalidateKeys();
     if(pendingLookup&&downloading!=null){pendingLookup=false;nativeReady=false;send(downloading.id);return;}
@@ -102,8 +105,8 @@ public final class EngineService extends Service {
    public void status(String msg){postFor(runId,()->{status=msg;changed();});}
   });
   try(Reader in=new InputStreamReader(running.getInputStream(),StandardCharsets.UTF_8)){char[] b=new char[2048];int n;while((n=in.read(b))!=-1&&!stopped&&epoch==runId)protocol.feed(new String(b,0,n));}
-  if(stopped||epoch!=runId)running.destroy();int exit=running.waitFor();if(!stopped)postFor(runId,()->update("ERROR","โปรแกรมหยุดทำงาน ("+exit+") กดเริ่มใหม่"));
- }catch(Exception e){if(!stopped)postFor(runId,()->update("ERROR","เปิดโปรแกรมไม่ได้ กรุณาตรวจเน็ตแล้วกดเริ่มใหม่"));}});}
+  if(stopped||epoch!=runId)running.destroy();int exit=running.waitFor();if(!stopped){android.util.Log.i("Rin23Engine","stage=exit code="+exit);postFor(runId,()->update("ERROR","โปรแกรมหยุดทำงาน ("+exit+") กดเริ่มใหม่"));}
+ }catch(Exception e){if(!stopped){final String failedStage=stage;final String errorType=e.getClass().getSimpleName();android.util.Log.w("Rin23Engine","stage="+failedStage+" type="+errorType);postFor(runId,()->update("ERROR","เปิดโปรแกรมไม่ได้ • "+failedStage+" ("+errorType+") • กดเริ่มใหม่"));}}});}
  private void startTransfer(Protocol.Item item,int variant){
   final int generation=++transferGeneration;downloadedBytes=0;downloadTotal=-1;downloadPercent=-1;transferStage="กำลังตรวจสอบขนาดไฟล์";
   synchronized(meter){meter.reset();} // Native temp directories are removed by the engine after each transfer.

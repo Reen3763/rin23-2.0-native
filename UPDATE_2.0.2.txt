@@ -1,0 +1,21 @@
+Rin23 2.0.2 — engine update, 2026-12-09
+Source baseline: supplied Rin23-Android.zip (1.6.5-beta / 22).
+Updated version name: 2.0.2; version code: 23 (relative to supplied source only).
+Check the version code of the previously distributed APK before release; it must be lower than the new code for a normal upgrade.
+Rustcoin 1.2.0 -> 1.3.0; supplied binary copied byte-for-byte to app/src/main/jniLibs/arm64-v8a/librinengine.so.
+New binary: Android API 29, AArch64 PIE, 16 KiB ELF LOAD alignment.
+SHA-256: 7d963f3140ce8d21d2f935ce5980d0611c11ee0429425c2d5d69ab7053b4552e
+App package, UI, endpoints, user-facing base-tool label and integrity checks unchanged.
+Protocol prompt strings inspected statically; no native execution or device test performed.
+Existing Java protocol fixture is from 1.2.0, not a captured 1.3.0 runtime session.
+Host tests passed:
+PASS: stream chunks, ANSI, catalog rows, creator, availability, pagination, download prompts, variants and output file detection
+PASS: checkmark requires native completion and every export, partial failure/empty output/retry, intrinsic gallery classification and natural image proportions
+PASS: saved/search prompt during async export, both completion orders, multipart failure, existing-file recovery/dedup and enlarged horizontal panorama
+PASS: readable body, secondary, action, success and selected text in both themes (4.5:1)
+Security policies: PASS (digest mutation, signing configuration, grant expiry and rollback)
+PASS: remote URL restrictions, valid keys, malformed UUID/UTF-8, controls, extra columns and conflicting duplicates
+Engine hash generation and exact binary match verified.
+Remaining tests require org.json jar; unavailable in this environment.
+APK not built or signed: Android SDK/build-tools and owner's signing configuration not available.
+Before release: use original signing key; verify version code; test startup, search, download and import on a real Android ARM64 device using authorized content.
