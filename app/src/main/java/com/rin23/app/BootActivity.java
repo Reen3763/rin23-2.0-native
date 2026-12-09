@@ -22,6 +22,12 @@ public final class BootActivity extends Activity {
   CrashLog.install(this);
   final String report=CrashLog.last(this);
   if(report==null){openMain();return;}
+  // A report left over from a previous build must not hide the current launch: clear it.
+  if(!report.contains("(" + AppVersion.CODE + ")")){
+   CrashLog.clear(this);
+   openMain();
+   return;
+  }
   final String shown=report.length()>20000?report.substring(0,20000)+"\n…":report;
   TextView body=new TextView(this);
   body.setText(shown);
@@ -32,7 +38,7 @@ public final class BootActivity extends Activity {
   ScrollView scroller=new ScrollView(this);
   scroller.addView(body);
   new AlertDialog.Builder(this)
-   .setTitle("แอปหยุดทำงานล่าสุด")
+   .setTitle("แอปหยุดทำงานล่าสุด (เวอร์ชัน "+AppVersion.NAME+" • "+AppVersion.CODE+")")
    .setView(scroller)
    .setPositiveButton("คัดลอก",(d,w)->{
     ((ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Rin23 crash log",report));
