@@ -5,10 +5,10 @@
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
  <queries><package android:name="com.mojang.minecraftpe"/></queries>
  <application android:label="Rin23" android:theme="@style/AppTheme" android:icon="@drawable/rin_icon" android:allowBackup="false" android:debuggable="false" android:networkSecurityConfig="@xml/network_security_config" android:dataExtractionRules="@xml/data_extraction_rules" android:extractNativeLibs="true" android:usesCleartextTraffic="false" android:supportsRtl="true">
-  <activity android:name=".BootActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
-  <activity android:name=".MainActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
+  <activity android:name=".BootActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
   </activity>
+  <activity android:name=".MainActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize"/>
   <activity android:name=".DonationActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize"/>
   <activity android:name=".DetailsActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
   <activity android:name=".DebugActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
