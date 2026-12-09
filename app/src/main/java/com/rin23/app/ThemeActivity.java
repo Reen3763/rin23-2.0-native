@@ -1,12 +1,11 @@
 package com.rin23.app;
 import android.app.Activity;
 import android.os.Bundle;
-import android.content.res.Configuration;
 import android.view.View;
 /** Theme changes rebuild views only; the foreground engine keeps running. */
 public abstract class ThemeActivity extends Activity {
  protected ThemePalette palette;protected int BG,PANEL,RED,TEXT,MUTED,ON_ACCENT,BORDER,SOFT;
- static boolean light(android.content.Context c){String mode=c.getSharedPreferences("appearance",0).getString("mode",null);if("light".equals(mode))return true;if("dark".equals(mode))return false;if("system".equals(mode))return (c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)!=Configuration.UI_MODE_NIGHT_YES;return c.getSharedPreferences("appearance",0).getBoolean("light",false);}
+ static boolean light(android.content.Context c){return c.getSharedPreferences("appearance",0).getBoolean("light",false);}
  @Override public void onCreate(Bundle state){palette=new ThemePalette(light(this));
  setTheme(palette.light?R.style.AppThemeLight:R.style.AppTheme);
  BG=palette.background;PANEL=palette.surface;RED=palette.accent;TEXT=palette.text;MUTED=palette.muted;ON_ACCENT=palette.onAccent;BORDER=palette.border;SOFT=palette.soft;
@@ -15,6 +14,5 @@ public abstract class ThemeActivity extends Activity {
  getWindow().getDecorView().setSystemUiVisibility(palette.light?flags|lightFlags:flags&~lightFlags);
  }
  @Override protected void onResume(){super.onResume();if(palette.light!=light(this))recreate();}
- protected void setLightTheme(boolean light){setThemeMode(light?"light":"dark");}
- protected void setThemeMode(String mode){if(!mode.equals("system")&&!mode.equals("light")&&!mode.equals("dark"))return;getSharedPreferences("appearance",0).edit().putString("mode",mode).apply();recreate();}
+ protected void setLightTheme(boolean light){if(light==palette.light)return;getSharedPreferences("appearance",0).edit().putBoolean("light",light).apply();recreate();}
 }

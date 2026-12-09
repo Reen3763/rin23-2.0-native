@@ -1,0 +1,12 @@
+Rin23 2.0.2 — database diagnostics
+
+Adds startup database stage codes and sanitized Logcat messages. Existing data validation, authorization, network source and fallback behavior remain intact. Does not establish or fix the actual upstream failure.
+DB_DIRECTORY: private database directory unavailable
+DB_CONNECT: connection/response failed
+DB_HTTP_<status>: non-200 response
+DB_READ: response body read failed or exceeded existing limits
+DB_DECODE: format/decode failure
+DB_VALIDATE: data rejected by existing validation
+DB_WRITE: cache write failed
+Logcat: adb logcat -d -s Rin23Database Rin23Engine Rin23Timing
+No Android runtime test or signed APK.
