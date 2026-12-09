@@ -1,11 +1,16 @@
-Rin23 v2.0.2 — Debug Terminal
-Base: Database Diagnostics
+Rin23 2.0.2 — Debug Terminal
+Base: Database Diagnostics + UI refresh (2.0.1 line)
 
 Settings > เครื่องมือวิเคราะห์ > ดีบักเทอร์มินัล
 - Read-only, black terminal, green timestamped events, refreshed every 750 ms when visible.
-- Copy, save as text via Android document picker, clear with confirmation.
-- Process-local ring buffer of 300 entries; resets when app process dies. No raw native output, queries, file names, URLs, keys or exception messages are recorded.
-- Startup phases, service lifecycle, application state transitions, and existing diagnostic error codes are logged.
+- Actions: คัดลอก (copy the visible log to the clipboard) and ล้าง (clear, with confirmation).
+- Nothing is written to storage; there is no export/save-to-file flow and no document picker.
+- Process-local ring buffer of 300 entries; resets when the app process dies. No raw native
+  output, queries, file names, URLs, keys or exception messages are recorded.
+- Startup phases, service lifecycle, application state transitions, and existing diagnostic
+  error codes are logged.
 - No additional permission, no network telemetry, no database/validator or engine binary change.
 
-Verification: DebugLogTest passed under Java 8 target. Manifest parsed and source ZIP verified. Android SDK/platform and signing key not available; APK build and on-device UI/export are not tested. DB_VALIDATE remains unresolved.
+Fix in this revision: DebugActivity was missing from AndroidManifest.xml, so the settings row
+threw ActivityNotFoundException and the screen never opened. The activity is now declared
+(android:exported="false") and the save-to-file button plus its SAF flow were removed.

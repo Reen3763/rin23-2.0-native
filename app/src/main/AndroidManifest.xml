@@ -10,6 +10,7 @@
   </activity>
   <activity android:name=".DonationActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize"/>
   <activity android:name=".DetailsActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
+  <activity android:name=".DebugActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|uiMode"/>
   <service android:name=".EngineService" android:exported="false" android:foregroundServiceType="dataSync"/>
  <provider android:name=".PackProvider" android:authorities="com.rin23.app.packs" android:exported="false" android:grantUriPermissions="true"/>
  </application>
