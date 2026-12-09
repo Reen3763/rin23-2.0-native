@@ -1,0 +1,29 @@
+Rin23 2.0.2 — DB_VALIDATE fix (2026-12-10)
+Baseline: Rin23-Android-v2.0.2-Debug-Terminal.zip. Version name/code unchanged (2.0.2/23).
+
+Symptom (reported from Debug Terminal on Android API 36):
+  SERVICE_STARTED / START_REQUESTED / INTEGRITY_PASSED / DATABASE_STARTED
+  ENGINE_ERROR DATABASE DB_VALIDATE / STATE_CHANGED ERROR
+
+Cause: the live key feed (KEYS_URL skye.bin) now serves two rows for the same
+MarketUUID/ManifestUUID/TypePack identity with different Key values (a re-keyed pack whose
+stale row is still present, e.g. fac4b1bb-…/0cf364de-…/world_template at rows 10700 and 10719).
+KeyDataPolicy.validate() treated any conflicting duplicate as fatal, so KeySync threw
+DatabaseException(DB_VALIDATE) before the native engine was launched.
+
+Change: KeyDataPolicy now tolerates conflicting duplicates up to MAX_CONFLICTS = 1024 instead
+of failing on the first one, and still rejects beyond that bound (mass conflict stays fatal).
+The in-memory identity map keeps the newest value. Header, strict UTF-8, row length, 4-column
+shape, UUID/type/key patterns, row-count cap and empty-feed checks are unchanged. keys.tsv is
+still written byte-for-byte as served, so both rows remain available to the engine.
+
+Verification (host Java, JDK 21, --release 8):
+- RemoteDataTest: PASS, including a new fixture for a re-keyed duplicate and a new fixture
+  that fails once conflicts exceed the bound.
+- Real payload replay: decrypted https://cf-pages-keys.pages.dev/public/skye.bin validates
+  (10734 rows, 1 resolved conflict, 1313872 bytes).
+- Old code on the same payload: rejected with "conflicting keys" — reproduces DB_VALIDATE.
+
+Not verified: Android runtime, and engine parsing of the same feed once it is launched
+(engine behaviour for duplicate identities was never exercised because Java failed first).
+No engine binary, UI, endpoint, key or signing changes.

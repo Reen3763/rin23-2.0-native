@@ -37,13 +37,13 @@ public final class EngineService extends Service {
  final DownloadSession session=new DownloadSession();private boolean resolvingDownload=false;private final Map<String,Protocol.Item> detailCache=new HashMap<>();
  private Protocol.Item downloading;private Integer pendingNumber;private boolean pendingLookup=false;
  @Override public void onCreate(){super.onCreate();folder=new File(getFilesDir(),"engine");folder.mkdirs();catalog=new CatalogClient(folder);transferFolder=new File(getCacheDir(),"transfers");transferFolder.mkdirs();removeTransferFiles(transferFolder);disk.execute(()->{File[] dirs=getCacheDir().listFiles();if(dirs!=null)for(File d:dirs)if(d.isDirectory()&&d.getName().startsWith("import-")){File[] files=d.listFiles();if(files!=null)for(File f:files)f.delete();d.delete();}});loadHistory();refreshHistorySizes();telemetry.scheduleWithFixedDelay(()->{if(!(state.equals("DOWNLOADING")||state.equals("VARIANT"))||session.saved>0)return;final int sampleId=transferGeneration;long bytes; synchronized(meter){bytes=meter.sample(transferFolder);}main.post(()->{if(sampleId==transferGeneration&&session.saved==0&&(state.equals("DOWNLOADING")||state.equals("VARIANT"))&&bytes>downloadedBytes){downloadedBytes=bytes;downloadPercent=TransferMeter.percent(bytes,downloadTotal);transferStage=downloadPercent==100?"ดาวน์โหลดครบแล้ว • กำลังจัดเตรียมแพ็ก":"กำลังดาวน์โหลด";changed();}});},500,500,TimeUnit.MILLISECONDS);
-  getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("rin23_tasks","งานของ Rin23",NotificationManager.IMPORTANCE_LOW));startForeground(23,notification("กำลังเตรียมแอป…"));startEngine();}
+  getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("rin23_tasks","งานของ Rin23",NotificationManager.IMPORTANCE_LOW));startForeground(23,notification("กำลังเตรียมแอป…"));DebugLog.event(DebugLog.Event.SERVICE_STARTED);startEngine();}
  private Notification notification(String text){PendingIntent pi=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);return new Notification.Builder(this,"rin23_tasks").setContentTitle("Rin23").setContentText(text).setSmallIcon(R.drawable.ui_download).setContentIntent(pi).setOnlyAlertOnce(true).setOngoing(true).setProgress((state.equals("DOWNLOADING")||state.equals("SAVING"))?100:0,(state.equals("DOWNLOADING")||state.equals("SAVING"))?Math.max(0,downloadPercent):0,(state.equals("DOWNLOADING")||state.equals("SAVING"))&&downloadPercent<0).build();}
  @Override public IBinder onBind(Intent i){return new LocalBinder();}
  public void observe(Observer o){if(!observers.contains(o))observers.add(o);o.changed();}
  public void unobserve(Observer o){observers.remove(o);}
  private void changed(){if(stopped)return;for(Observer o:new ArrayList<>(observers))o.changed();getSystemService(NotificationManager.class).notify(23,notification(status));}
- private void update(String s,String message){if(s.equals("ERROR")&&session.state()==DownloadSession.State.ACTIVE){session.fail();session.end();finishSession();}state=s;status=message;changed();}
+ private void update(String s,String message){if(s.equals("ERROR")&&session.state()==DownloadSession.State.ACTIVE){session.fail();session.end();finishSession();}if(!s.equals(state))DebugLog.state(s);state=s;status=message;changed();}
  public boolean canBrowse(){return catalogAvailable;}
  public boolean isReady(){return historyChecked&&(state.equals("SEARCH")||state.equals("RESULTS"));}
  public boolean isBusy(){return !isReady()&&!state.equals("ERROR");}
@@ -73,16 +73,19 @@ public final class EngineService extends Service {
  public boolean consumeVariantDialog(){if(!state.equals("VARIANT")||variantDelivered)return false;variantDelivered=true;return true;}
  private void send(String s){try{Process p=engine;if(p==null)throw new IOException();OutputStream out=p.getOutputStream();out.write((s+"\n").getBytes(StandardCharsets.UTF_8));out.flush();}catch(Exception e){update("ERROR","ติดต่อโปรแกรมไม่ได้ กดเริ่มใหม่");}}
  private void postFor(int id,Runnable action){main.post(()->{if(!stopped&&epoch==id)action.run();});}
- private void startEngine(){final long startupAt=android.os.SystemClock.elapsedRealtime();final int runId=++epoch;main.postDelayed(()->{if(epoch==runId&&state.equals("STARTING")){stopEngine();update("ERROR","เชื่อมต่อนานเกินไป กรุณาตรวจเน็ตแล้วกดเริ่มใหม่");}},150000);update("STARTING","กำลังอัปเดตฐานข้อมูล…");worker.execute(()->{try{
-  if(!AppIntegrity.valid(this))throw new IOException("ตรวจสอบแอปไม่ผ่าน กรุณาติดตั้งรุ่นจากผู้พัฒนา");
+ private void startEngine(){DebugLog.event(DebugLog.Event.START_REQUESTED);nativeReady=false;pendingLookup=false;pendingNumber=null;resolvingDownload=false;final long startupAt=android.os.SystemClock.elapsedRealtime();final int runId=++epoch;main.postDelayed(()->{if(epoch==runId&&state.equals("STARTING")){DebugLog.event(DebugLog.Event.START_TIMEOUT);stopEngine();update("ERROR","เชื่อมต่อนานเกินไป กรุณาตรวจเน็ตแล้วกดเริ่มใหม่");}},150000);update("STARTING","กำลังอัปเดตฐานข้อมูล…");worker.execute(()->{String stage="integrity";try{
+  if(!AppIntegrity.valid(this)){DebugLog.event(DebugLog.Event.INTEGRITY_REJECTED);android.util.Log.w("Rin23Engine","stage=integrity result=rejected");postFor(runId,()->update("ERROR","ตรวจสอบแอปไม่ผ่าน กรุณาติดตั้งรุ่นจากผู้พัฒนา"));return;}
+  DebugLog.event(DebugLog.Event.INTEGRITY_PASSED);stage="database";DebugLog.event(DebugLog.Event.DATABASE_STARTED);
   // Catalog can use its existing guest session while the native engine connects.
   if(new File(folder,"api.json").isFile()&&new File(folder,"keys.tsv").isFile())postFor(runId,()->{catalogAvailable=true;loadHome();});
-  String ks=KeySync.sync(folder);android.util.Log.i("Rin23Timing","keys_ready_ms="+(android.os.SystemClock.elapsedRealtime()-startupAt));postFor(runId,()->{keyStatus=ks;status="กำลังเชื่อมต่อแค็ตตาล็อก…";changed();});if(stopped||epoch!=runId)return;
+  String ks=KeySync.sync(folder);DebugLog.event(DebugLog.Event.DATABASE_READY);android.util.Log.i("Rin23Timing","keys_ready_ms="+(android.os.SystemClock.elapsedRealtime()-startupAt));postFor(runId,()->{keyStatus=ks;status="กำลังเชื่อมต่อแค็ตตาล็อก…";changed();});if(stopped||epoch!=runId)return;
+  stage="settings";DebugLog.event(DebugLog.Event.SETTINGS_STARTED);
   try(FileOutputStream out=new FileOutputStream(new File(folder,"settings.json"))){out.write("{\"show_ratings\":false,\"show_id\":true}".getBytes(StandardCharsets.UTF_8));}
+  stage="launch";DebugLog.event(DebugLog.Event.LAUNCH_STARTED);
   ProcessBuilder pb=new ProcessBuilder(new File(getApplicationInfo().nativeLibraryDir,"librinengine.so").getAbsolutePath()).directory(folder).redirectErrorStream(true);pb.environment().put("KEYS_URL",KeySync.URL);pb.environment().put("KEYS_DECRYPTION_KEY",KeySync.KEY);pb.environment().put("HOME",folder.getAbsolutePath());pb.environment().put("TMPDIR",transferFolder.getAbsolutePath());
-  Process running=pb.start();if(stopped||epoch!=runId){running.destroy();return;}engine=running;
+  Process running=pb.start();if(stopped||epoch!=runId){running.destroy();return;}engine=running;stage="stream";DebugLog.event(DebugLog.Event.ENGINE_STARTED);android.util.Log.i("Rin23Engine","stage=launch result=started");
   Protocol protocol=new Protocol(new Protocol.Listener(){
-   public void searchReady(){android.util.Log.i("Rin23Timing","engine_ready_ms="+(android.os.SystemClock.elapsedRealtime()-startupAt));postFor(runId,()->{nativeReady=true;catalogAvailable=true;catalog.invalidateKeys();
+   public void searchReady(){DebugLog.event(DebugLog.Event.ENGINE_READY);android.util.Log.i("Rin23Timing","engine_ready_ms="+(android.os.SystemClock.elapsedRealtime()-startupAt));postFor(runId,()->{nativeReady=true;catalogAvailable=true;catalog.invalidateKeys();
     if(pendingLookup&&downloading!=null){pendingLookup=false;nativeReady=false;send(downloading.id);return;}
     if(state.equals("STARTING")){update("SEARCH","พร้อมใช้งาน");if(!homeLoaded||(!feed.loading&&items.isEmpty()))loadHome();return;}
     boolean waitingForExports=session.nativeReady();finishSession();
@@ -102,8 +105,8 @@ public final class EngineService extends Service {
    public void status(String msg){postFor(runId,()->{status=msg;changed();});}
   });
   try(Reader in=new InputStreamReader(running.getInputStream(),StandardCharsets.UTF_8)){char[] b=new char[2048];int n;while((n=in.read(b))!=-1&&!stopped&&epoch==runId)protocol.feed(new String(b,0,n));}
-  if(stopped||epoch!=runId)running.destroy();int exit=running.waitFor();if(!stopped)postFor(runId,()->update("ERROR","โปรแกรมหยุดทำงาน ("+exit+") กดเริ่มใหม่"));
- }catch(Exception e){if(!stopped)postFor(runId,()->update("ERROR","เปิดโปรแกรมไม่ได้ กรุณาตรวจเน็ตแล้วกดเริ่มใหม่"));}});}
+  if(stopped||epoch!=runId)running.destroy();int exit=running.waitFor();if(!stopped){DebugLog.event(DebugLog.Event.ENGINE_EXITED);android.util.Log.i("Rin23Engine","stage=exit code="+exit);postFor(runId,()->update("ERROR","โปรแกรมหยุดทำงาน ("+exit+") กดเริ่มใหม่"));}
+ }catch(Exception e){if(!stopped){final String failedStage=stage;final String errorType=e instanceof KeySync.DatabaseException?((KeySync.DatabaseException)e).code:e.getClass().getSimpleName();DebugLog.failure(failedStage,errorType);android.util.Log.w("Rin23Engine","stage="+failedStage+" type="+errorType);postFor(runId,()->update("ERROR","เปิดโปรแกรมไม่ได้ • "+failedStage+" ("+errorType+") • กดเริ่มใหม่"));}}});}
  private void startTransfer(Protocol.Item item,int variant){
   final int generation=++transferGeneration;downloadedBytes=0;downloadTotal=-1;downloadPercent=-1;transferStage="กำลังตรวจสอบขนาดไฟล์";
   synchronized(meter){meter.reset();} // Native temp directories are removed by the engine after each transfer.
@@ -155,6 +158,6 @@ public final class EngineService extends Service {
 
  private void stopEngine(){epoch++;Process p=engine;engine=null;if(p!=null)p.destroy();}
  public void shutdown(){stopped=true;stopEngine();stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();}
- @Override public void onDestroy(){stopped=true;stopEngine();worker.shutdownNow();disk.shutdownNow();catalogIo.shutdownNow();searchIo.shutdownNow();sizeIo.shutdownNow();telemetry.shutdownNow();super.onDestroy();}
+ @Override public void onDestroy(){DebugLog.event(DebugLog.Event.SERVICE_STOPPED);stopped=true;stopEngine();worker.shutdownNow();disk.shutdownNow();catalogIo.shutdownNow();searchIo.shutdownNow();sizeIo.shutdownNow();telemetry.shutdownNow();super.onDestroy();}
  @Override public void onTimeout(int startId,int fgsType){shutdown();}
 }

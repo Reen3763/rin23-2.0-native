@@ -1,0 +1,20 @@
+Rin23 2.0.2 — Engine Compatibility Fix (2026-12-09)
+Baseline: Rin23-Android-v2.0.2.zip. Version name/code unchanged (2.0.2/23); this is a source revision, not a signed release.
+
+Changes:
+- Protocol.java: defer carriage-return handling across input chunks. CRLF completes a line; a standalone CR retains the existing progress-redraw behavior.
+- EngineService.java: clear native prompt/lookup state on engine restart; retain original integrity check and show a specific message if it rejects the installation. Report the stage and exception class on startup/stream failures and the exit code. Logs under Rin23Engine contain no raw engine output, keys or exception message.
+- tests/ProtocolLineEndingTest.java: synthetic transcript based on the displayed 1.3.0 format, both LF/CRLF at chunk sizes 1, 2, 7 and 2048; standalone CR redraw; no invented UUID. Added to host test runner.
+- No UI layout, engine binary, endpoints, keys, signature checks, settings schema, command flow, or identity matching changes.
+
+Test evidence (host Java):
+Before fix: new fixture failed with AssertionError: header on CRLF.
+After fix: ProtocolTest, ProtocolLineEndingTest, DetailsStateTest, DownloadRegressionTest, ThemePaletteTest, SecurityPolicyTest, RemoteDataTest passed (7 suites).
+Binary compared byte-for-byte against user-supplied rustcoin-android-arm64; identical.
+The user's Termux screenshot shows startup and search/download completion text, not an Android app integration test or file validation.
+
+Still unverified:
+- Android SDK/platform 35/build-tools and original release signing key unavailable; EngineService not compiled against Android SDK; no APK built or signed.
+- org.json dependency unavailable; full host test runner not executed.
+- 1.3.0 settings schema and UUID display remain unverified. No matching by title/index fallback added. No bypass of signature or engine validation.
+- Test on a real Android device with authorized content. Confirm version code against released APK and use original signing key. If startup fails, capture the on-screen error and (if ADB available) `adb logcat -d -s Rin23Engine Rin23Timing`.
